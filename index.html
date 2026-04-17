@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Hình Con Trâu 3D</title>
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background-color: #87CEEB; 
+            font-family: sans-serif;
+        }
+        #canvas-container { 
+            width: 100vw; 
+            height: 100vh; 
+            display: block; 
+        }
+        #info {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            text-align: center;
+            color: #ffffff;
+            font-size: 28px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            pointer-events: none;
+            z-index: 10;
+        }
+        .instruction {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            text-align: center;
+            color: #ffffff;
+            font-size: 16px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+            pointer-events: none;
+        }
+        .task-list {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.4);
+            color: #ffffff;
+            padding: 15px 25px;
+            border-radius: 8px;
+            font-size: 16px;
+            pointer-events: none;
+            z-index: 10;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .task-list div {
+            margin-bottom: 10px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">Mô Hình Con Trâu 3D</div>
+    <div class="instruction">Chuột trái để xoay | Cuộn để phóng to/thu nhỏ | Chuột phải để di chuyển</div>
+    
+    <div class="task-list">
+        <div>1/ vẽ mô hình giống như đề bài</div>
+        <div>2. Đổ màu</div>
+        <div>3. thêm khung xương</div>
+        <div>4 làm animation trâu chạy và vẫy đuôi</div>
+    </div>
+    
+    <div id="canvas-container"></div>
+
+    <!-- Import bản đồ để dùng thư viện Three.js từ CDN -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+        // 1. Khởi tạo Scene, Camera và Renderer
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB); // Màu xanh da trời
+        scene.fog = new THREE.Fog(0x87CEEB, 15, 60);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(6, 6, 10);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // 2. Thiết lập ánh sáng
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight.position.set(10, 15, 10);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        // Mở rộng viền bóng râm
+        dirLight.shadow.camera.left = -10;
+        dirLight.shadow.camera.right = 10;
+        dirLight.shadow.camera.top = 10;
+        dirLight.shadow.camera.bottom = -10;
+        scene.add(dirLight);
+
+        // 3. Vật liệu (Materials)
+        const bodyColor = 0xf2ece9;   // Trắng kem (màu trâu trắng/trâu cò)
+        const hornColor = 0xe0d4c8;   // Xám nhạt vàng (màu sừng)
+        const snoutColor = 0xd1a3a4;  // Hồng nhạt (mõm trâu trắng)
+        const eyeColor = 0x000000;    // Đen (mắt)
+
+        const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.9, metalness: 0.1 });
+        const hornMat = new THREE.MeshStandardMaterial({ color: hornColor, roughness: 0.7, metalness: 0.1 });
+        const snoutMat = new THREE.MeshStandardMaterial({ color: snoutColor, roughness: 0.9 });
+        const eyeMat = new THREE.MeshStandardMaterial({ color: eyeColor, roughness: 0.3 });
+
+        // Nhóm chứa mô hình trâu
+        const buffalo = new THREE.Group();
+
+        // --- Thân trâu ---
+        const bodyGeo = new RoundedBoxGeometry(2.2, 1.8, 3.8, 4, 0.2);
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.set(0, 2, 0);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        buffalo.add(body);
+
+        // --- Đầu trâu ---
+        const headGeo = new RoundedBoxGeometry(1.4, 1.5, 1.6, 4, 0.15);
+        const head = new THREE.Mesh(headGeo, bodyMat);
+        head.position.set(0, 2.6, 2.2);
+        head.castShadow = true;
+        buffalo.add(head);
+
+        // --- Mõm trâu ---
+        const snoutGeo = new RoundedBoxGeometry(1.1, 0.8, 0.8, 4, 0.1);
+        const snout = new THREE.Mesh(snoutGeo, snoutMat);
+        snout.position.set(0, 2.1, 3.2);
+        snout.castShadow = true;
+
+        // --- Lỗ mũi (tạo cảm giác đục sâu vào trong) ---
+        const nostrilGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.02, 16);
+        // Thay vì màu khối, dùng màu đen sẫm tạo cảm giác đổ bóng hốc mũi
+        const nostrilMat = new THREE.MeshBasicMaterial({ color: 0x0a0505 }); 
+        const nostrilR = new THREE.Mesh(nostrilGeo, nostrilMat);
+        nostrilR.position.set(0.28, 0.25, 0.4); // 0.4 là nằm sát mép ngoài của mõm
+        nostrilR.rotation.x = Math.PI / 2; // Ap sát lún bề mặt
+        // Bóp méo nhẹ thành hình oval
+        nostrilR.scale.set(1, 1, 1.5); 
+        snout.add(nostrilR);
+        
+        const nostrilL = new THREE.Mesh(nostrilGeo, nostrilMat);
+        nostrilL.position.set(-0.28, 0.25, 0.4);
+        nostrilL.rotation.x = Math.PI / 2;
+        nostrilL.scale.set(1, 1, 1.5);
+        snout.add(nostrilL);
+
+        buffalo.add(snout);
+
+        // --- Mắt trâu ---
+        const eyeGeo = new RoundedBoxGeometry(0.15, 0.15, 0.15, 2, 0.05);
+        const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+        eyeR.position.set(0.72, 2.9, 2.6);
+        buffalo.add(eyeR);
+
+        const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+        eyeL.position.set(-0.72, 2.9, 2.6);
+        buffalo.add(eyeL);
+
+        // --- Sừng trâu (cong và nhọn) ---
+        const hornGeo = new THREE.ConeGeometry(0.25, 1.8, 16, 16);
+        const posAttr = hornGeo.attributes.position;
+        const v = new THREE.Vector3();
+        // Uốn cong sừng bằng cách dịch đỉnh
+        for(let i=0; i<posAttr.count; i++) {
+            v.fromBufferAttribute(posAttr, i);
+            const heightT = (v.y + 0.9) / 1.8; // 0 ở gốc, 1 ở chóp
+            v.x -= Math.pow(heightT, 2) * 0.8; // Uốn cong vào trong
+            v.z -= Math.pow(heightT, 2) * 0.5; // Ngả về sau 
+            posAttr.setXYZ(i, v.x, v.y, v.z);
+        }
+        hornGeo.computeVertexNormals();
+
+        // Sừng phải
+        const hornR = new THREE.Mesh(hornGeo, hornMat);
+        hornR.position.set(0.9, 3.2, 1.8);
+        hornR.rotation.z = -Math.PI / 6; // Nghiêng gốc ra ngoài
+        hornR.rotation.x = -Math.PI / 10; 
+        hornR.castShadow = true;
+        buffalo.add(hornR);
+
+        // Sừng trái (Nhân bản và lật trục X)
+        const hornLGeo = hornGeo.clone();
+        const posAttrL = hornLGeo.attributes.position;
+        for(let i=0; i<posAttrL.count; i++) {
+            v.fromBufferAttribute(posAttrL, i);
+            posAttrL.setX(i, -v.x); // Lật đối xứng
+        }
+        hornLGeo.computeVertexNormals();
+
+        const hornL = new THREE.Mesh(hornLGeo, hornMat);
+        hornL.position.set(-0.9, 3.2, 1.8);
+        hornL.rotation.z = Math.PI / 6; 
+        hornL.rotation.x = -Math.PI / 10; 
+        hornL.castShadow = true;
+        buffalo.add(hornL);
+
+        // --- Chân và móng trâu ---
+        const legGeo = new RoundedBoxGeometry(0.48, 1.2, 0.58, 4, 0.1);
+        const hoofGeo = new RoundedBoxGeometry(0.52, 0.3, 0.62, 4, 0.05);
+        const hoofMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 }); // Màu đen nhám
+        
+        const createLeg = (x, z) => {
+            const legGroup = new THREE.Group();
+            
+            const leg = new THREE.Mesh(legGeo, bodyMat);
+            leg.position.set(0, 0.75, 0); // Phần trên
+            leg.castShadow = true;
+            legGroup.add(leg);
+
+            const hoof = new THREE.Mesh(hoofGeo, hoofMat);
+            hoof.position.set(0, 0.15, 0); // Móng sát đất
+            hoof.castShadow = true;
+            legGroup.add(hoof);
+
+            legGroup.position.set(x, 0, z);
+            return legGroup;
+        };
+
+        const legFrontRight = createLeg(0.85, 1.4);
+        const legFrontLeft = createLeg(-0.85, 1.4);
+        const legBackRight = createLeg(0.85, -1.4);
+        const legBackLeft = createLeg(-0.85, -1.4);
+
+        buffalo.add(legFrontRight);
+        buffalo.add(legFrontLeft);
+        buffalo.add(legBackRight);
+        buffalo.add(legBackLeft);
+
+        // --- Đuôi trâu ---
+        const tailGeo = new THREE.CylinderGeometry(0.08, 0.05, 1.2, 8);
+        const tail = new THREE.Mesh(tailGeo, bodyMat);
+        tail.position.set(0, 1.8, -1.9);
+        tail.rotation.x = Math.PI / 6; // Hơi nghiêng ra sau
+        tail.castShadow = true;
+        buffalo.add(tail);
+
+        scene.add(buffalo);
+
+        // 4. Môi trường xung quanh (Mặt đất cỏ)
+        const groundGeo = new THREE.PlaneGeometry(80, 80);
+        const groundMat = new THREE.MeshStandardMaterial({ 
+            color: 0x5a8f4a, // Màu xanh cỏ cây
+            roughness: 1, 
+            metalness: 0 
+        }); 
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // 5. Điều khiển Camera (OrbitControls)
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05; // Không cho camera chui xuống dưới đất
+        controls.minDistance = 5;
+        controls.maxDistance = 25;
+        controls.target.set(0, 2, 0);
+
+        // 6. Vòng lặp Animation
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const time = clock.getElapsedTime();
+            
+            // Animation chuyển động nhè nhẹ:
+            // - Trâu thở (thân phình ra thu vào)
+            body.scale.x = 1 + Math.sin(time * 2) * 0.015;
+            body.scale.y = 1 + Math.sin(time * 2) * 0.015;
+            
+            // - Đầu khẽ gật gù
+            head.rotation.x = Math.sin(time * 1.5) * 0.05;
+            snout.rotation.x = head.rotation.x;
+            
+            // - Đuôi vẩy qua vẩy lại
+            tail.rotation.z = Math.sin(time * 5) * 0.2;
+
+            controls.update(); // Cập nhật control cho mượt
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // 7. Xử lý khi thay đổi kích thước cửa sổ
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
